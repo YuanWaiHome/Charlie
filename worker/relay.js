@@ -25,12 +25,20 @@
  * 設定好之後，LINE Developers Console 的 Webhook URL 直接填這個 Worker 的網址即可
  * （不用加任何 ?token=... 參數了，因為驗證改用官方簽章機制）：
  *   https://你的worker名稱.你的子網域.workers.dev/
+ *
+ * 注意：Apps Script 改程式並「部署新版本」後，APPS_SCRIPT_URL 通常不用改（同一部署網址）；
+ * 若你按了「新增部署作業」產生新網址，記得把 APPS_SCRIPT_URL 改成新的。
  */
 
 export default {
   async fetch(request, env, ctx) {
     if (request.method !== 'POST') {
-      return new Response('OK - LINE webhook relay 運作中', { status: 200 });
+      // 瀏覽器打開 Worker 網址時，順便顯示目前轉發目標，方便核對有沒有指錯部署
+      const scriptUrl = (env.APPS_SCRIPT_URL || '').trim() || '(未設定 APPS_SCRIPT_URL)';
+      return new Response(
+        'OK - LINE webhook relay 運作中\nAPPS_SCRIPT_URL=' + scriptUrl,
+        { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
+      );
     }
 
     const bodyText = await request.text();
@@ -45,8 +53,10 @@ export default {
       return new Response('Worker 尚未設定 APPS_SCRIPT_URL / WEBHOOK_TOKEN 環境變數', { status: 500 });
     }
 
-    const separator = env.APPS_SCRIPT_URL.indexOf('?') >= 0 ? '&' : '?';
-    const targetUrl = env.APPS_SCRIPT_URL + separator + 'token=' + encodeURIComponent(env.WEBHOOK_TOKEN);
+    let baseUrl = String(env.APPS_SCRIPT_URL).trim();
+    const q = baseUrl.indexOf('?');
+    if (q >= 0) baseUrl = baseUrl.substring(0, q);
+    const targetUrl = baseUrl + '?token=' + encodeURIComponent(env.WEBHOOK_TOKEN);
 
     // 已經確認是 LINE 真的送來的請求了，先立刻回 200，
     // 剩下「轉發給 Apps Script 處理」丟到背景做，避免卡著 LINE 等太久。

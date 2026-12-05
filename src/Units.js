@@ -143,3 +143,40 @@ function computeNormalizedPrice_(quantity, rawUnit, price, category) {
 function round2_(n) {
   return Math.round(n * 100) / 100;
 }
+
+/**
+ * 是否應用「台斤 + 公斤」雙單位顯示（生鮮重量類；標準單位為斤）。
+ * 舊資料不需重記：試算表已存「每斤單價」，顯示時再換算公斤即可。
+ * 讀取時會 trim；也相容單位類型寫成「重量」、單位含「斤」等舊值。
+ */
+function shouldShowJinAndKg_(normalizedUnit, unitType) {
+  const u = String(normalizedUnit == null ? '' : normalizedUnit).trim();
+  const t = String(unitType == null ? '' : unitType).trim().toLowerCase();
+  if (t === 'weight' || t === '重量') return true;
+  if (u === '斤' || u === '台斤') return true;
+  // 舊資料偶發「台 斤」、前後空白、或含「斤」的寫法
+  if (u.indexOf('斤') !== -1) return true;
+  return false;
+}
+
+/**
+ * 把「每台斤單價」格式化成「每斤 $x／每公斤 $y」（1 台斤 = 600 公克）。
+ * @param {number} pricePerJin
+ */
+function formatJinAndKgPriceText_(pricePerJin) {
+  const jin = Number(pricePerJin);
+  if (!(jin >= 0) || isNaN(jin)) return '每斤 $' + pricePerJin;
+  const perKg = round2_(jin * (1000 / 600));
+  return '每斤 $' + jin + '／每公斤 $' + perKg;
+}
+
+/**
+ * 依紀錄單位決定價格文字：重量類顯示台斤+公斤，其餘維持「每{單位} $價格」。
+ * 舊資料與新資料都走這裡，不必重記帳。
+ */
+function formatUnitPriceText_(normalizedUnit, normalizedUnitPrice, unitType) {
+  if (shouldShowJinAndKg_(normalizedUnit, unitType)) {
+    return formatJinAndKgPriceText_(normalizedUnitPrice);
+  }
+  return '每' + (normalizedUnit || '份') + ' $' + normalizedUnitPrice;
+}

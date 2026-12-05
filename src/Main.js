@@ -240,7 +240,8 @@ function formatQueryReplyBlock_(label, result, wantsHistory, limit, hasArchive) 
   const lines = shown.map(function (h) {
     let seg = formatDateLabel_(h.dateKey);
     if (multi) seg += ' ' + h.product;
-    seg += ' 每' + h.normalizedUnit + ' $' + h.normalizedUnitPrice;
+    // 生鮮／重量類：同時顯示每台斤與每公斤
+    seg += ' ' + formatUnitPriceText_(h.normalizedUnit, h.normalizedUnitPrice, h.unitType);
     if (h.location) seg += '(' + h.location + ')';
     return '・' + seg;
   });
@@ -263,13 +264,15 @@ function formatQueryReplyBlock_(label, result, wantsHistory, limit, hasArchive) 
 
 function formatReplyBlock_(item, canonical, norm, location, history, overwritten) {
   const prefix = overwritten ? '🔄' : '✅';
-  let line = prefix + ' ' + canonical + '　每' + norm.normalizedUnit + ' $' + norm.normalizedUnitPrice;
+  let line = prefix + ' ' + canonical + '　' +
+    formatUnitPriceText_(norm.normalizedUnit, norm.normalizedUnitPrice, norm.type);
   if (location) line += '（' + location + '）';
   if (overwritten) line += '\n   ✏️ 同一天同地點已有紀錄，已用新價格覆蓋';
 
   if (history.length > 0) {
     const histText = history.map(function (h) {
-      let seg = formatDateLabel_(h.dateKey) + ' 每' + h.normalizedUnit + ' $' + h.normalizedUnitPrice;
+      let seg = formatDateLabel_(h.dateKey) + ' ' +
+        formatUnitPriceText_(h.normalizedUnit, h.normalizedUnitPrice, h.unitType);
       if (h.location) seg += '(' + h.location + ')';
       return seg;
     }).join('、');
